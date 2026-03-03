@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>QCme – Sign In</title>
+    <meta name="description"
+        content="Sign in or create a free QCme account to start automated QAQC for your Outlook .msg files." />
+    <link rel="stylesheet" href="styles.css" />
+    <!-- Supabase CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        body {
+            min-height: 100vh;
+            background: linear-gradient(135deg, #eaf1fb 0%, #f0f4f9 60%, #e8f0fe 100%);
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Minimal nav */
+        .auth-nav {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 48px;
+            height: 64px;
+            background: white;
+            border-bottom: 1px solid var(--border-light);
+        }
+
+        /* Center card */
+        .auth-wrap {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 48px 20px;
+        }
+
+        .auth-card {
+            background: white;
+            border: 1px solid var(--border-light);
+            border-radius: 20px;
+            box-shadow: 0 16px 48px rgba(26, 115, 232, 0.10), 0 2px 8px rgba(0, 0, 0, 0.06);
+            width: 100%;
+            max-width: 440px;
+            overflow: hidden;
+            animation: fadeInUp 0.5s ease both;
+        }
+
+        /* Tabs */
+        .auth-tabs {
+            display: flex;
+            border-bottom: 1px solid var(--border-light);
+        }
+
+        .auth-tab {
+            flex: 1;
+            padding: 16px;
+            text-align: center;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-muted);
+            cursor: pointer;
+            border: none;
+            background: none;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s;
+        }
+
+        .auth-tab.active {
+            color: var(--primary);
+            border-bottom-color: var(--primary);
+            background: var(--primary-light);
+        }
+
+        .auth-tab:hover:not(.active) {
+            background: var(--bg);
+        }
+
+        /* Form body */
+        .auth-body {
+            padding: 36px 36px 32px;
+        }
+
+        .auth-title {
+            font-size: 22px;
+            font-weight: 800;
+            color: var(--text-dark);
+            margin-bottom: 6px;
+        }
+
+        .auth-subtitle {
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-bottom: 28px;
+            line-height: 1.5;
+        }
+
+        /* Form elements */
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-mid);
+            margin-bottom: 6px;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 11px 14px;
+            border: 1.5px solid var(--border);
+            border-radius: 8px;
+            font-size: 14px;
+            font-family: inherit;
+            color: var(--text-dark);
+            background: white;
+            transition: border-color 0.2s, box-shadow 0.2s;
+            outline: none;
+        }
+
+        .form-input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.12);
+        }
+
+        .form-input::placeholder {
+            color: #aab2bc;
+        }
+
+        .form-input.error {
+            border-color: var(--danger);
+        }
+
+        /* Password wrapper */
+        .pw-wrap {
+            position: relative;
+        }
+
+        .pw-toggle {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            cursor: pointer;
+            color: var(--text-muted);
+            font-size: 16px;
+            padding: 0;
+            line-height: 1;
+        }
+
+        /* Submit */
+        .auth-submit {
+            width: 100%;
+            justify-content: center;
+            font-size: 15px;
+            padding: 13px;
+            border-radius: 10px;
+            margin-top: 4px;
+            position: relative;
+        }
+
+        /* Divider */
+        .auth-divider {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin: 20px 0;
+            color: var(--text-muted);
+            font-size: 12px;
+        }
+
+        .auth-divider::before,
+        .auth-divider::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: var(--border-light);
+        }
+
+        /* Google button */
+        .btn-google {
+            width: 100%;
+            justify-content: center;
+            background: white;
+            border: 1.5px solid var(--border);
+            color: var(--text-mid);
+            font-size: 14px;
+            padding: 11px;
+            border-radius: 10px;
+            gap: 10px;
+            transition: all 0.2s;
+        }
+
+        .btn-google:hover {
+            background: var(--bg);
+            border-color: #aab2bc;
+        }
+
+        .google-icon {
+            width: 18px;
+            height: 18px;
+            flex-shrink: 0;
+        }
+
+        /* Alert */
+        .auth-alert {
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            margin-bottom: 16px;
+            display: none;
+            align-items: flex-start;
+            gap: 8px;
+            line-height: 1.5;
+        }
+
+        .auth-alert.show {
+            display: flex;
+        }
+
+        .auth-alert.error {
+            background: var(--danger-bg);
+            color: var(--danger);
+        }
+
+        .auth-alert.success {
+            background: var(--success-bg);
+            color: var(--success);
+        }
+
+        .auth-alert.info {
+            background: var(--primary-light);
+            color: var(--primary-dark);
+        }
+
+        /* Footer note */
+        .auth-footer-note {
+            text-align: center;
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 20px;
+            padding-top: 16px;
+            border-top: 1px solid var(--border-light);
+        }
+
+        .auth-footer-note a {
+            color: var(--primary);
+            font-weight: 600;
+        }
+
+        /* Spinner */
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .btn-spinner {
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(255, 255, 255, 0.4);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+            display: none;
+        }
+
+        /* Forgot password link */
+        .forgot-link {
+            float: right;
+            font-size: 12px;
+            color: var(--primary);
+            font-weight: 500;
+            cursor: pointer;
+        }
+
+        .forgot-link:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- Minimal nav -->
+    <nav class="auth-nav">
+        <a href="index.html" class="navbar-brand">
+            <svg width="32" height="28" viewBox="0 0 32 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="1" y="1" width="17" height="17" rx="1.5" fill="white" stroke="#2DC9B0" stroke-width="2.5" />
+                <rect x="11" y="10" width="17" height="17" rx="1.5" fill="white" stroke="#2DC9B0" stroke-width="2.5" />
+            </svg>
+            <span style="color:#1B2D4F;font-weight:800;">QCme</span>
+        </a>
+        <a href="index.html" class="btn btn-ghost btn-sm">← Back to Home</a>
+    </nav>
+
+    <!-- Auth card -->
+    <div class="auth-wrap">
+        <div class="auth-card">
+
+            <!-- Tabs -->
+            <div class="auth-tabs">
+                <button class="auth-tab active" id="tabLogin" onclick="switchTab('login')">Log In</button>
+                <button class="auth-tab" id="tabSignup" onclick="switchTab('signup')">Sign Up</button>
+            </div>
+
+            <!-- Body -->
+            <div class="auth-body">
+
+                <!-- Title (changes per tab) -->
+                <h1 class="auth-title" id="authTitle">Welcome back</h1>
+                <p class="auth-subtitle" id="authSubtitle">Sign in to your QCme account to continue.</p>
+
+                <!-- Alert box -->
+                <div class="auth-alert" id="authAlert"></div>
+
+                <!-- Google OAuth -->
+                <button class="btn btn-google" onclick="signInWithGoogle()">
+                    <svg class="google-icon" viewBox="0 0 48 48">
+                        <path fill="#FFC107"
+                            d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.7 1.1 7.8 2.9l5.7-5.7C34.2 6.5 29.4 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.2-.1-2.4-.4-3.5z" />
+                        <path fill="#FF3D00"
+                            d="M6.3 14.7l6.6 4.8C14.6 16.1 19 13 24 13c3 0 5.7 1.1 7.8 2.9l5.7-5.7C34.2 6.5 29.4 4 24 4c-7.6 0-14.1 4.3-17.7 10.7z" />
+                        <path fill="#4CAF50"
+                            d="M24 44c5.2 0 9.9-1.9 13.5-5l-6.2-5.3C29.4 35.6 26.8 36.5 24 36.5c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.8 39.6 16.4 44 24 44z" />
+                        <path fill="#1976D2"
+                            d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.3 4.1-4.2 5.5l6.2 5.3C40.4 36.6 44 30.8 44 24c0-1.2-.1-2.4-.4-3.5z" />
+                    </svg>
+                    Continue with Google
+                </button>
+
+                <div class="auth-divider">or continue with email</div>
+
+                <!-- ===== LOGIN FORM ===== -->
+                <form id="loginForm" onsubmit="handleLogin(event)">
+                    <div class="form-group">
+                        <label class="form-label" for="loginEmail">Email address</label>
+                        <input class="form-input" type="email" id="loginEmail" placeholder="you@example.com" required
+                            autocomplete="email" />
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">
+                            Password
+                            <span class="forgot-link" onclick="handleForgotPassword()">Forgot password?</span>
+                        </label>
+                        <div class="pw-wrap">
+                            <input class="form-input" type="password" id="loginPassword" placeholder="Your password"
+                                required autocomplete="current-password" />
+                            <button type="button" class="pw-toggle"
+                                onclick="togglePw('loginPassword', this)">👁</button>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-lg auth-submit" id="loginBtn">
+                        <span class="btn-spinner" id="loginSpinner"></span>
+                        <span id="loginBtnText">Log In</span>
+                    </button>
+                </form>
+
+                <!-- ===== SIGNUP FORM ===== -->
+                <form id="signupForm" style="display:none;" onsubmit="handleSignup(event)">
+                    <div class="form-group">
+                        <label class="form-label" for="signupEmail">Email address</label>
+                        <input class="form-input" type="email" id="signupEmail" placeholder="you@example.com" required
+                            autocomplete="email" />
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="signupPassword">Password</label>
+                        <div class="pw-wrap">
+                            <input class="form-input" type="password" id="signupPassword"
+                                placeholder="At least 6 characters" required autocomplete="new-password"
+                                minlength="6" />
+                            <button type="button" class="pw-toggle"
+                                onclick="togglePw('signupPassword', this)">👁</button>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="signupConfirm">Confirm password</label>
+                        <div class="pw-wrap">
+                            <input class="form-input" type="password" id="signupConfirm" placeholder="Repeat password"
+                                required autocomplete="new-password" />
+                            <button type="button" class="pw-toggle"
+                                onclick="togglePw('signupConfirm', this)">👁</button>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-lg auth-submit" id="signupBtn">
+                        <span class="btn-spinner" id="signupSpinner"></span>
+                        <span id="signupBtnText">Create Account</span>
+                    </button>
+                </form>
+
+                <!-- Footer note -->
+                <div class="auth-footer-note" id="authFooterNote">
+                    Don't have an account? <a href="#" onclick="switchTab('signup');return false;">Sign up free</a>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Supabase CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+        // ── Supabase init ─────────────────────────────────────────────
+        const SUPABASE_URL = 'https://uyjqlrzjlgxrpnjxyrwa.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_Yw2UUPZAZhP9uV94h6BCtw_fX0WwmJw';
+        const { createClient } = supabase;
+        const _supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        // If already logged in, go straight to app
+        (async () => {
+            const { data: { session } } = await _supabase.auth.getSession();
+            if (session) window.location.replace('upload.html');
+        })();
+
+        // ── Tab switching ─────────────────────────────────────────────
+        let currentTab = 'login';
+
+        function switchTab(tab) {
+            currentTab = tab;
+            clearAlert();
+            const isLogin = tab === 'login';
+
+            document.getElementById('tabLogin').classList.toggle('active', isLogin);
+            document.getElementById('tabSignup').classList.toggle('active', !isLogin);
+            document.getElementById('loginForm').style.display = isLogin ? '' : 'none';
+            document.getElementById('signupForm').style.display = isLogin ? 'none' : '';
+
+            document.getElementById('authTitle').textContent = isLogin ? 'Welcome back' : 'Create your account';
+            document.getElementById('authSubtitle').textContent = isLogin
+                ? 'Sign in to your QCme account to continue.'
+                : 'Start automating quality control for free.';
+
+            document.getElementById('authFooterNote').innerHTML = isLogin
+                ? `Don't have an account? <a href="#" onclick="switchTab('signup');return false;">Sign up free</a>`
+                : `Already have an account? <a href="#" onclick="switchTab('login');return false;">Log in</a>`;
+        }
+
+        // ── Alert helpers ─────────────────────────────────────────────
+        function showAlert(msg, type = 'error') {
+            const el = document.getElementById('authAlert');
+            el.className = `auth-alert show ${type}`;
+            el.innerHTML = `<span>${type === 'error' ? '⚠️' : type === 'success' ? '✅' : 'ℹ️'}</span><span>${msg}</span>`;
+        }
+        function clearAlert() {
+            const el = document.getElementById('authAlert');
+            el.className = 'auth-alert';
+            el.innerHTML = '';
+        }
+
+        // ── Loading state ─────────────────────────────────────────────
+        function setLoading(btn, spinner, text, loading) {
+            document.getElementById(btn).disabled = loading;
+            document.getElementById(spinner).style.display = loading ? 'inline-block' : 'none';
+            document.getElementById(text).textContent = loading
+                ? (btn === 'loginBtn' ? 'Signing in…' : 'Creating account…')
+                : (btn === 'loginBtn' ? 'Log In' : 'Create Account');
+        }
+
+        // ── Password toggle ───────────────────────────────────────────
+        function togglePw(inputId, btn) {
+            const inp = document.getElementById(inputId);
+            if (inp.type === 'password') { inp.type = 'text'; btn.textContent = '🙈'; }
+            else { inp.type = 'password'; btn.textContent = '👁'; }
+        }
+
+        // ── Log In ────────────────────────────────────────────────────
+        async function handleLogin(e) {
+            e.preventDefault();
+            clearAlert();
+            const email = document.getElementById('loginEmail').value.trim();
+            const password = document.getElementById('loginPassword').value;
+
+            setLoading('loginBtn', 'loginSpinner', 'loginBtnText', true);
+            const { data, error } = await _supabase.auth.signInWithPassword({ email, password });
+            setLoading('loginBtn', 'loginSpinner', 'loginBtnText', false);
+
+            if (error) {
+                showAlert(friendlyError(error.message), 'error');
+            } else {
+                showAlert('Login successful! Redirecting…', 'success');
+                setTimeout(() => window.location.replace('upload.html'), 800);
+            }
+        }
+
+        // ── Sign Up ───────────────────────────────────────────────────
+        async function handleSignup(e) {
+            e.preventDefault();
+            clearAlert();
+            const email = document.getElementById('signupEmail').value.trim();
+            const password = document.getElementById('signupPassword').value;
+            const confirm = document.getElementById('signupConfirm').value;
+
+            if (password !== confirm) {
+                showAlert('Passwords do not match.', 'error');
+                return;
+            }
+            if (password.length < 6) {
+                showAlert('Password must be at least 6 characters.', 'error');
+                return;
+            }
+
+            setLoading('signupBtn', 'signupSpinner', 'signupBtnText', true);
+            const { data, error } = await _supabase.auth.signUp({ email, password });
+            setLoading('signupBtn', 'signupSpinner', 'signupBtnText', false);
+
+            if (error) {
+                showAlert(friendlyError(error.message), 'error');
+            } else if (data.user && data.user.identities && data.user.identities.length === 0) {
+                // User already exists
+                showAlert('An account with this email already exists. Try logging in.', 'error');
+            } else if (data.session) {
+                // Auto-confirmed (email confirmation disabled)
+                showAlert('Account created! Redirecting…', 'success');
+                setTimeout(() => window.location.replace('upload.html'), 800);
+            } else {
+                // Email confirmation required
+                showAlert('✉️ Check your inbox! We sent a confirmation link to <strong>' + email + '</strong>. Click it to activate your account.', 'info');
+            }
+        }
+
+        // ── Google OAuth ──────────────────────────────────────────────
+        async function signInWithGoogle() {
+            clearAlert();
+            const { error } = await _supabase.auth.signInWithOAuth({
+                provider: 'google',
+                options: { redirectTo: window.location.origin + '/upload.html' }
+            });
+            if (error) showAlert(friendlyError(error.message), 'error');
+        }
+
+        // ── Forgot password ───────────────────────────────────────────
+        async function handleForgotPassword() {
+            const email = document.getElementById('loginEmail').value.trim();
+            if (!email) {
+                showAlert('Enter your email address above, then click Forgot password.', 'info');
+                return;
+            }
+            const { error } = await _supabase.auth.resetPasswordForEmail(email, {
+                redirectTo: window.location.href
+            });
+            if (error) showAlert(friendlyError(error.message), 'error');
+            else showAlert('Password reset email sent to <strong>' + email + '</strong>. Check your inbox.', 'info');
+        }
+
+        // ── Error messages ────────────────────────────────────────────
+        function friendlyError(msg) {
+            if (!msg) return 'Something went wrong. Please try again.';
+            if (msg.includes('Invalid login credentials')) return 'Incorrect email or password. Please try again.';
+            if (msg.includes('Email not confirmed')) return 'Please confirm your email before logging in.';
+            if (msg.includes('User already registered')) return 'An account with this email already exists.';
+            if (msg.includes('rate limit')) return 'Too many attempts. Please wait a moment and try again.';
+            return msg;
+        }
+
+        // ── Check for password reset token in URL ─────────────────────
+        const hash = window.location.hash;
+        if (hash && hash.includes('type=recovery')) {
+            showAlert('Enter your new password below. You need to be logged in first — please use the reset link in your email.', 'info');
+        }
+    </script>
+
+</body>
+
+</html>

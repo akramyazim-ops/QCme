@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>QCme – File Upload & Comparison Setup</title>
+    <meta name="description" content="Upload your .msg files and reference documents to start the QAQC analysis." />
+    <link rel="stylesheet" href="styles.css" />
+    <!-- Supabase -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        /* ===== UPLOAD PAGE SPECIFIC ===== */
+        body {
+            background: #f0f4f8;
+        }
+
+        .page-main {
+            min-height: calc(100vh - 64px);
+            padding: 48px 0 80px;
+        }
+
+        .page-header {
+            margin-bottom: 40px;
+        }
+
+        .page-header h1 {
+            font-size: 30px;
+            font-weight: 800;
+            color: var(--text-dark);
+            margin-bottom: 8px;
+        }
+
+        .page-header p {
+            font-size: 15px;
+            color: var(--text-muted);
+        }
+
+        /* Upload zones */
+        .upload-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            margin-bottom: 32px;
+        }
+
+        .upload-zone {
+            background: white;
+            border: 2px dashed #b8d0ef;
+            border-radius: var(--radius-lg);
+            padding: 48px 32px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            gap: 16px;
+            cursor: pointer;
+            transition: all 0.25s;
+            position: relative;
+        }
+
+        .upload-zone:hover,
+        .upload-zone.dragover {
+            border-color: var(--primary);
+            background: #f0f7ff;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(26, 115, 232, 0.1);
+        }
+
+        .upload-zone input[type="file"] {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            cursor: pointer;
+            width: 100%;
+            height: 100%;
+        }
+
+        .upload-icon-wrap {
+            width: 72px;
+            height: 72px;
+            background: var(--primary-light);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            transition: transform 0.25s;
+        }
+
+        .upload-zone:hover .upload-icon-wrap {
+            transform: scale(1.08);
+        }
+
+        .upload-zone h3 {
+            font-size: 17px;
+            font-weight: 700;
+            color: var(--text-dark);
+        }
+
+        .upload-zone p {
+            font-size: 13px;
+            color: var(--text-muted);
+            line-height: 1.6;
+        }
+
+        .upload-zone .btn {
+            z-index: 1;
+            position: relative;
+            pointer-events: none;
+            /* let the file input handle clicks */
+        }
+
+        /* File list */
+        .file-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .file-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 12px;
+            background: var(--primary-light);
+            border-radius: 6px;
+            font-size: 13px;
+            color: var(--primary-dark);
+            font-weight: 500;
+        }
+
+        .file-item-remove {
+            margin-left: auto;
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 16px;
+            line-height: 1;
+            transition: color 0.2s;
+            z-index: 2;
+            position: relative;
+        }
+
+        .file-item-remove:hover {
+            color: var(--danger);
+        }
+
+        /* Progress panel */
+        .progress-panel {
+            background: white;
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius-lg);
+            padding: 28px 32px;
+        }
+
+        .progress-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+
+        .progress-header h2 {
+            font-size: 17px;
+            font-weight: 700;
+            color: var(--text-dark);
+        }
+
+        .progress-status-badge {
+            padding: 6px 16px;
+            background: var(--primary-light);
+            color: var(--primary);
+            border-radius: 100px;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .progress-status-badge.active {
+            background: var(--success-bg);
+            color: var(--success);
+        }
+
+        .progress-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+
+        .progress-label {
+            font-size: 14px;
+            color: var(--text-mid);
+            font-weight: 500;
+        }
+
+        .progress-pct {
+            font-size: 14px;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        .progress-bar-track {
+            height: 8px;
+            background: var(--border-light);
+            border-radius: 100px;
+            overflow: hidden;
+            margin-bottom: 14px;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary), #4da3ff);
+            border-radius: 100px;
+            transition: width 0.5s ease;
+        }
+
+        .progress-info {
+            font-size: 13px;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 24px;
+        }
+
+        .progress-info svg {
+            flex-shrink: 0;
+        }
+
+        .progress-actions {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 12px;
+        }
+
+        /* Bottom features strip */
+        .feature-strip {
+            display: flex;
+            gap: 40px;
+            margin-top: 36px;
+        }
+
+        .strip-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 14px;
+        }
+
+        .strip-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 8px;
+            background: var(--primary-light);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            flex-shrink: 0;
+        }
+
+        .strip-item h4 {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text-dark);
+            margin-bottom: 3px;
+        }
+
+        .strip-item p {
+            font-size: 12px;
+            color: var(--text-muted);
+            line-height: 1.5;
+        }
+
+        /* Uploading animation */
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(255, 255, 255, 0.4);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- NAVBAR -->
+    <nav class="navbar">
+        <a href="index.html" class="navbar-brand">
+            <svg width="32" height="28" viewBox="0 0 32 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="1" y="1" width="17" height="17" rx="1.5" fill="white" stroke="#2DC9B0" stroke-width="2.5" />
+                <rect x="11" y="10" width="17" height="17" rx="1.5" fill="white" stroke="#2DC9B0" stroke-width="2.5" />
+            </svg>
+            <span style="color:#1B2D4F;font-weight:800;">QCme</span>
+        </a>
+        <ul class="navbar-nav">
+            <li><a href="upload.html">Dashboard</a></li>
+            <li><a href="#">History</a></li>
+            <li><a href="#">Settings</a></li>
+        </ul>
+        <div class="navbar-actions">
+            <div class="avatar" id="navAvatar" title="Sign out" onclick="signOut()"
+                style="cursor:pointer;background:linear-gradient(135deg,#7c8e99,#b0bec5);">?</div>
+        </div>
+    </nav>
+
+    <!-- MAIN -->
+    <main class="page-main">
+        <div class="container" style="max-width: 900px;">
+
+            <div class="page-header">
+                <h1>File Upload &amp; Comparison Setup</h1>
+                <p>Upload your .msg files and reference documents to start the quality check analysis.</p>
+            </div>
+
+            <!-- Upload Zones -->
+            <div class="upload-grid">
+
+                <!-- .msg files -->
+                <div class="upload-zone" id="msgZone">
+                    <input type="file" id="msgInput" multiple accept=".msg" onchange="handleMsgFiles(this)" />
+                    <div class="upload-icon-wrap">✉️</div>
+                    <h3>Upload .msg Files</h3>
+                    <p>Drag and drop or click to browse Outlook files</p>
+                    <button class="btn btn-primary" type="button">Select Files</button>
+                    <div class="file-list" id="msgFileList"></div>
+                </div>
+
+                <!-- Reference document -->
+                <div class="upload-zone" id="refZone">
+                    <input type="file" id="refInput" accept=".png,.jpg,.jpeg,.docx" onchange="handleRefFile(this)" />
+                    <div class="upload-icon-wrap">📄</div>
+                    <h3>Upload Reference Document</h3>
+                    <p>Images (.png, .jpg) or Word (.docx) files</p>
+                    <button class="btn btn-primary" type="button">Select Reference</button>
+                    <div class="file-list" id="refFileList"></div>
+                </div>
+
+            </div>
+
+            <!-- Progress Panel -->
+            <div class="progress-panel" id="progressPanel">
+                <div class="progress-header">
+                    <h2>Current Progress</h2>
+                    <span class="progress-status-badge" id="statusBadge">Waiting for upload…</span>
+                </div>
+
+                <div class="progress-row">
+                    <span class="progress-label">Preparation status</span>
+                    <span class="progress-pct" id="progressPct">0%</span>
+                </div>
+                <div class="progress-bar-track">
+                    <div class="progress-bar-fill" id="progressBar" style="width:0%"></div>
+                </div>
+
+                <div class="progress-info">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10" />
+                        <path d="M12 16v-4M12 8h.01" />
+                    </svg>
+                    <em id="progressNote">Ready to compare Outlook emails against master templates.</em>
+                </div>
+
+                <div class="progress-actions">
+                    <button class="btn btn-ghost" onclick="clearAll()">Clear All</button>
+                    <button class="btn btn-primary btn-lg" id="startBtn" onclick="startAnalysis()">
+                        Start Analysis
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M9 18l6-6-6-6" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Feature Strip -->
+            <div class="feature-strip">
+                <div class="strip-item">
+                    <div class="strip-icon">🛡️</div>
+                    <div>
+                        <h4>Secure Processing</h4>
+                        <p>Files are processed in memory and never stored long-term.</p>
+                    </div>
+                </div>
+                <div class="strip-item">
+                    <div class="strip-icon">⚡</div>
+                    <div>
+                        <h4>Fast Comparison</h4>
+                        <p>Advanced OCR and parsing for instant text matching.</p>
+                    </div>
+                </div>
+                <div class="strip-item">
+                    <div class="strip-icon">🕐</div>
+                    <div>
+                        <h4>Version History</h4>
+                        <p>Keep track of previous quality checks and reports.</p>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <script>
+        let msgFiles = [];
+        let refFile = null;
+
+        function handleMsgFiles(input) {
+            msgFiles = Array.from(input.files);
+            renderMsgFiles();
+            updateProgress();
+        }
+
+        function handleRefFile(input) {
+            if (input.files.length > 0) {
+                refFile = input.files[0];
+                renderRefFile();
+                updateProgress();
+            }
+        }
+
+        function renderMsgFiles() {
+            const list = document.getElementById('msgFileList');
+            list.innerHTML = msgFiles.map((f, i) =>
+                `<div class="file-item">
+          <span>📧</span>
+          <span>${f.name}</span>
+          <button class="file-item-remove" onclick="removeMsgFile(${i})" title="Remove">✕</button>
+        </div>`
+            ).join('');
+        }
+
+        function renderRefFile() {
+            const list = document.getElementById('refFileList');
+            if (refFile) {
+                list.innerHTML = `<div class="file-item">
+          <span>📎</span>
+          <span>${refFile.name}</span>
+          <button class="file-item-remove" onclick="removeRefFile()" title="Remove">✕</button>
+        </div>`;
+            } else {
+                list.innerHTML = '';
+            }
+        }
+
+        function removeMsgFile(index) {
+            event.stopPropagation();
+            msgFiles.splice(index, 1);
+            renderMsgFiles();
+            updateProgress();
+        }
+
+        function removeRefFile() {
+            event.stopPropagation();
+            refFile = null;
+            document.getElementById('refInput').value = '';
+            renderRefFile();
+            updateProgress();
+        }
+
+        function updateProgress() {
+            const badge = document.getElementById('statusBadge');
+            const bar = document.getElementById('progressBar');
+            const pct = document.getElementById('progressPct');
+            const note = document.getElementById('progressNote');
+
+            let progress = 0;
+            let status = 'Waiting for upload…';
+            let noteText = 'Ready to compare Outlook emails against master templates.';
+
+            if (msgFiles.length > 0) {
+                progress += 50;
+                status = 'MSG files added…';
+                noteText = `${msgFiles.length} .msg file(s) loaded. Add a reference document to continue.`;
+            }
+            if (refFile) {
+                progress += 50;
+                status = 'Ready to analyze!';
+                noteText = `All files loaded. Click "Start Analysis" to begin the quality check.`;
+                badge.classList.add('active');
+            } else {
+                badge.classList.remove('active');
+            }
+
+            bar.style.width = progress + '%';
+            pct.textContent = progress + '%';
+            badge.textContent = status;
+            note.textContent = noteText;
+        }
+
+        function clearAll() {
+            msgFiles = [];
+            refFile = null;
+            document.getElementById('msgInput').value = '';
+            document.getElementById('refInput').value = '';
+            renderMsgFiles();
+            renderRefFile();
+            updateProgress();
+        }
+
+        function startAnalysis() {
+            if (msgFiles.length === 0 || !refFile) {
+                alert('Please upload at least one .msg file and one reference document before starting.');
+                return;
+            }
+            // Animate and navigate to results
+            const btn = document.getElementById('startBtn');
+            btn.innerHTML = '<span class="spinner"></span> Analyzing…';
+            btn.disabled = true;
+
+            const bar = document.getElementById('progressBar');
+            const pct = document.getElementById('progressPct');
+            const badge = document.getElementById('statusBadge');
+            let p = 50;
+            const iv = setInterval(() => {
+                p = Math.min(p + Math.random() * 15, 100);
+                bar.style.width = p + '%';
+                pct.textContent = Math.round(p) + '%';
+                badge.textContent = 'Processing…';
+                if (p >= 100) {
+                    clearInterval(iv);
+                    window.location.href = 'results.html';
+                }
+            }, 220);
+        }
+
+        // Drag and drop
+        ['msgZone', 'refZone'].forEach(id => {
+            const zone = document.getElementById(id);
+            zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+            zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+            zone.addEventListener('drop', e => {
+                e.preventDefault();
+                zone.classList.remove('dragover');
+                const files = e.dataTransfer.files;
+                if (id === 'msgZone') {
+                    msgFiles = [...msgFiles, ...Array.from(files).filter(f => f.name.endsWith('.msg'))];
+                    renderMsgFiles();
+                } else {
+                    refFile = files[0];
+                    renderRefFile();
+                }
+                updateProgress();
+            });
+        });
+    </script>
+
+    <script>
+        // ── Supabase ─────────────────────────────────────────────────
+        const SUPABASE_URL = 'https://uyjqlrzjlgxrpnjxyrwa.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_Yw2UUPZAZhP9uV94h6BCtw_fX0WwmJw';
+        const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        // Session guard
+        (async () => {
+            const { data: { session } } = await _supabase.auth.getSession();
+            if (!session) { window.location.replace('auth.html'); return; }
+            // Show user initials in avatar
+            const email = session.user.email || '';
+            const av = document.getElementById('navAvatar');
+            if (av && email) av.textContent = email[0].toUpperCase();
+        })();
+
+        async function signOut() {
+            await _supabase.auth.signOut();
+            window.location.replace('auth.html');
+        }
+    </script>
+</body>
+
+</html>
